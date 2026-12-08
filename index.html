@@ -110,6 +110,7 @@ footer button{color:var(--accent);font-size:12px;padding:4px 6px}
     <div class="sub small">블루투스로 IMU 로거를 찾습니다. 장치 이름은 <b>IMU-</b>로 시작해요.</div>
     <button class="btn primary" id="connectBtn">장치 찾기</button>
     <div id="support"></div>
+    <div class="sub small" id="connLog" style="margin-top:12px;min-height:1.2em"></div>
   </section>
 
   <main id="main" class="hide">
@@ -413,20 +414,31 @@ function useDevice(d) {
   dev = d; dev.addEventListener("gattserverdisconnected", onDisconnected);
   $("devName").textContent = d.name || "";
 }
+/* 연결 단계 표시 + 단계마다 시간 제한 (어디서 멈추는지 화면에 남김) */
+let connStep = "";
+function step(t) { connStep = t; const c = $("conn"); if (!ready) c.textContent = `연결 중… ${t}`; $("connLog").textContent = `진행: ${t}`; }
+function limit(p, ms) { return Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error(`${ms / 1000}초 동안 응답 없음`)), ms))]); }
+const hooked = new WeakSet();
+function hook(c, fn) { if (!hooked.has(c)) { hooked.add(c); c.addEventListener("characteristicvaluechanged", e => fn(e.target.value)); } }   // Bluefy 는 on… 속성보다 addEventListener 가 확실
 async function connect() {
   want = true; ready = false; setConn("busy");
-  const server = await dev.gatt.connect();
-  const svc = await server.getPrimaryService(SVC);
-  ch.status = await svc.getCharacteristic(C_STATUS);
-  ch.live = await svc.getCharacteristic(C_LIVE);
-  ch.ctrl = await svc.getCharacteristic(C_CTRL);
-  ch.info = await svc.getCharacteristic(C_INFO);
-  ch.status.oncharacteristicvaluechanged = e => onStatus(e.target.value);
-  ch.live.oncharacteristicvaluechanged = e => onLive(e.target.value);
-  await ch.status.startNotifications();
-  await ch.live.startNotifications();
-  await ch.ctrl.writeValue(enc.encode(JSON.stringify({ cmd: "time", epoch_ms: Date.now(), tz: -new Date().getTimezoneOffset() })));   // 폰 시각 → 파일 이름·epoch
-  const v = await ch.status.readValue(); if (v.byteLength >= STATUS_LEN) { st = parseStatus(v); stAt = Date.now(); }
+  step("1/6 블루투스 연결"); const server = await limit(dev.gatt.connect(), 20000);
+  step("2/6 서비스 찾기"); const svc = await limit(server.getPrimaryService(SVC), 10000);
+  step("3/6 특성 찾기");
+  ch.status = await limit(svc.getCharacteristic(C_STATUS), 10000);
+  ch.live = await limit(svc.getCharacteristic(C_LIVE), 10000);
+  ch.ctrl = await limit(svc.getCharacteristic(C_CTRL), 10000);
+  ch.info = await limit(svc.getCharacteristic(C_INFO), 10000);
+  hook(ch.status, onStatus); hook(ch.live, onLive);
+  step("4/6 알림 켜기");
+  await limit(ch.status.startNotifications(), 10000);
+  await limit(ch.live.startNotifications(), 10000);
+  step("5/6 시각 보내기");
+  try { await limit(ch.ctrl.writeValue(enc.encode(JSON.stringify({ cmd: "time", epoch_ms: Date.now(), tz: -new Date().getTimezoneOffset() }))), 10000); }   // 폰 시각 → 파일 이름·epoch
+  catch (e) { console.warn("time", e); }
+  step("6/6 상태 읽기");
+  try { const v = await limit(ch.status.readValue(), 10000); if (v.byteLength >= STATUS_LEN) { st = parseStatus(v); stAt = Date.now(); } } catch (e) { console.warn("status", e); }
+  $("connLog").textContent = "";
   ready = true; retry = 0; count = 0; head = 0;
   setConn("on");
   lastCmd = st ? st.cmdSeq : -1; lastEvt = st ? st.evtSeq : -1;
@@ -436,7 +448,7 @@ async function connect() {
 async function reconnect() {
   if (!want || !dev || ready) return;
   try { await connect(); toast("다시 연결됐어요"); }
-  catch (e) { console.warn("reconnect", e); onDisconnected(); }
+  catch (e) { console.warn("reconnect", e); $("connLog").textContent = `다시 연결 실패 (${connStep}): ${e.message || e}`; try { dev.gatt.disconnect(); } catch (x) {} onDisconnected(); }
 }
 $("connectBtn").onclick = async () => {
   try {
@@ -444,7 +456,8 @@ $("connectBtn").onclick = async () => {
     useDevice(d); await connect();
   } catch (e) {
     if (e && e.name === "NotFoundError") return;              // 목록에서 취소
-    console.warn(e); want = false; setConn("off"); toast("연결하지 못했어요: " + (e.message || e));
+    console.warn(e); want = false; try { if (dev) dev.gatt.disconnect(); } catch (x) {} setConn("off");
+    $("connLog").textContent = `연결 실패 (${connStep || "장치 선택"}): ${e.message || e}`; toast("연결하지 못했어요");
   }
 };
 $("discBtn").onclick = () => { want = false; clearTimeout(retryTimer); if (dev && dev.gatt.connected) dev.gatt.disconnect(); st = null; setConn("off"); };
