@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
+<title>IMU 로거</title>
+<!-- IMU BLE Logger v6.0 폰 화면 (Web Bluetooth). https 주소에 올려서 안드로이드 Chrome / 아이폰 Bluefy 로 엽니다. 외부 파일 없음. -->
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--sub:#646b78;--line:#e3e6eb;--chip:#f1f3f6;--accent:#2563eb;--rec:#e5484d;--ok:#16a34a;--warn:#c2410c;--x:#e5484d;--y:#16a34a;--z:#3b6fe0;--grid:#eceef2}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1115;--card:#181b21;--ink:#eef0f3;--sub:#9aa3b2;--line:#2a2f38;--chip:#21252d;--grid:#262a32;--accent:#5b8cff}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font:15px/1.45 -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic","Segoe UI",Roboto,sans-serif;-webkit-tap-highlight-color:transparent}
+.wrap{max-width:520px;margin:0 auto;padding:10px 14px calc(28px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:10px;padding:8px 2px 12px}
+header h1{font-size:19px;margin:0;font-weight:700;letter-spacing:-.2px}
+header .name{color:var(--sub);font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pill{font-size:12px;padding:4px 10px;border-radius:999px;background:var(--chip);color:var(--sub);white-space:nowrap}
+.pill.on{background:rgba(22,163,74,.12);color:var(--ok)} .pill.busy{background:rgba(37,99,235,.12);color:var(--accent)}
+.card{background:var(--card);border-radius:16px;padding:16px;margin-bottom:12px;box-shadow:0 0 0 1px var(--line)}
+h2{font-size:15px;margin:0;font-weight:650}
+.row{display:flex;align-items:center;gap:10px}
+.sp{flex:1}
+.sub{color:var(--sub)} .small{font-size:13px}
+.mono{font-variant-numeric:tabular-nums}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.btn{padding:11px 14px;border-radius:12px;background:var(--chip);font-weight:600}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.ghost{background:none;color:var(--sub);font-weight:500}
+.btn:disabled{opacity:.45}
+.btns{display:flex;gap:8px;margin-top:12px}
+.btns .btn{flex:1}
+/* connect */
+#connect{text-align:center;padding:28px 18px}
+#connect h2{font-size:18px;margin-bottom:6px}
+#connect .btn{width:100%;margin-top:16px;padding:14px;font-size:16px}
+.notice{text-align:left;background:var(--chip);border-radius:12px;padding:12px 14px;margin-top:14px;font-size:14px}
+.notice b{display:block;margin-bottom:4px}
+.notice ol{margin:6px 0 0;padding-left:18px}
+/* alerts */
+.alert{border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:14px;font-weight:600}
+.alert.err{background:rgba(229,72,77,.12);color:var(--rec)} .alert.warn{background:rgba(194,65,12,.1);color:var(--warn)}
+/* record */
+.rec .top{display:flex;align-items:center;gap:8px;font-weight:650}
+.rec .dot{width:10px;height:10px;border-radius:50%;background:var(--sub);opacity:.5}
+.rec.on .dot{background:var(--rec);opacity:1;animation:blink 1s steps(2,start) infinite}
+@keyframes blink{to{visibility:hidden}}
+.timer{font-size:46px;font-weight:700;letter-spacing:-1px;margin:6px 0 0;line-height:1.1}
+.rec:not(.on) .timer{color:var(--sub)}
+.recBtn{width:100%;margin-top:14px;padding:15px;border-radius:14px;font-size:17px;font-weight:700;background:var(--rec);color:#fff}
+.rec.on .recBtn{background:var(--chip);color:var(--rec)}
+.rec.on .recBtn.armed{background:var(--rec);color:#fff}
+/* chips */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.chip{background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:0 0 0 1px var(--line);min-width:0}
+.chip .k{font-size:12px;color:var(--sub)}
+.chip .v{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip .v.bad{color:var(--rec)} .chip .v.warn{color:var(--warn)} .chip .v.good{color:var(--ok)}
+/* chart */
+.seg{display:flex;background:var(--chip);border-radius:10px;padding:3px}
+.seg button{padding:6px 12px;border-radius:8px;font-size:13px;color:var(--sub);font-weight:600}
+.seg button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+canvas{width:100%;height:190px;display:block;margin-top:12px}
+.axes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;font-size:14px}
+.axes div{display:flex;align-items:baseline;gap:6px;background:var(--chip);border-radius:10px;padding:7px 10px;min-width:0}
+.axes i{width:10px;height:3px;border-radius:2px;display:inline-block;align-self:center;flex:none}
+.axes span{color:var(--sub);font-size:13px}
+.axes b{font-weight:650;margin-left:auto;white-space:nowrap}
+/* zero */
+.bar{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin-top:12px;display:none}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.msg{font-size:14px;margin-top:10px;min-height:1.2em}
+.msg.ok{color:var(--ok)} .msg.err{color:var(--rec)}
+/* switch */
+.switch{position:relative;width:48px;height:28px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--line);border-radius:999px;transition:.2s}
+.switch span:before{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.switch input:checked+span{background:var(--ok)} .switch input:checked+span:before{transform:translateX(20px)}
+.switch input:disabled+span{opacity:.5}
+.wifi b{color:var(--ink)}
+/* settings */
+details.card>summary{list-style:none;display:flex;align-items:center;cursor:pointer}
+details.card>summary::-webkit-details-marker{display:none}
+details.card>summary:after{content:"›";margin-left:auto;color:var(--sub);font-size:20px;transform:rotate(90deg);transition:.2s}
+details[open].card>summary:after{transform:rotate(-90deg)}
+.form{display:grid;gap:10px;margin-top:14px}
+.form label{display:flex;align-items:center;gap:10px;font-size:14px}
+.form label span{flex:1}
+select{font:inherit;color:var(--ink);background:var(--chip);border:0;border-radius:10px;padding:9px 10px;width:58%;flex:none}
+footer{text-align:center;font-size:12px;color:var(--sub);margin-top:16px;line-height:1.7}
+footer button{color:var(--accent);font-size:12px;padding:4px 6px}
+.hide{display:none!important}
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#16181d;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:90%;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+.toast.show{opacity:.95}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>IMU 로거</h1>
+    <span class="name" id="devName"></span>
+    <span class="pill" id="conn">연결 안 됨</span>
+  </header>
+
+  <section class="card" id="connect">
+    <h2>장치에 연결</h2>
+    <div class="sub small">블루투스로 IMU 로거를 찾습니다. 장치 이름은 <b>IMU-</b>로 시작해요.</div>
+    <button class="btn primary" id="connectBtn">장치 찾기</button>
+    <div id="support"></div>
+  </section>
+
+  <main id="main" class="hide">
+    <div id="alerts"></div>
+
+    <section class="card rec" id="recCard">
+      <div class="top"><span class="dot"></span><span id="recState">대기</span><span class="sp"></span><span class="sub small mono" id="sess"></span></div>
+      <div class="timer mono" id="timer">00:00:00</div>
+      <div class="sub small mono" id="recSub">&nbsp;</div>
+      <button class="recBtn" id="recBtn">녹화 시작</button>
+    </section>
+
+    <section class="grid">
+      <div class="chip"><div class="k">배터리</div><div class="v mono" id="cBat">–</div></div>
+      <div class="chip"><div class="k">SD 카드</div><div class="v mono" id="cSd">–</div></div>
+      <div class="chip"><div class="k">센서</div><div class="v mono" id="cImu">–</div></div>
+      <div class="chip"><div class="k">온도</div><div class="v mono" id="cTemp">–</div></div>
+      <div class="chip"><div class="k">시각</div><div class="v" id="cTime">–</div></div>
+      <div class="chip"><div class="k">데이터 구멍</div><div class="v mono" id="cGap">–</div></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><h2>실시간</h2><span class="sp"></span>
+        <div class="seg" id="seg"><button data-m="a" class="on">가속도</button><button data-m="g">자이로</button></div></div>
+      <canvas id="chart"></canvas>
+      <div class="axes mono">
+        <div><i style="background:var(--x)"></i><span>X</span><b id="vx">–</b></div>
+        <div><i style="background:var(--y)"></i><span>Y</span><b id="vy">–</b></div>
+        <div><i style="background:var(--z)"></i><span>Z</span><b id="vz">–</b></div>
+      </div>
+      <div class="row sub small" style="margin-top:6px"><span id="unit">g</span><span class="sp"></span><span id="liveInfo"></span></div>
+    </section>
+
+    <section class="card">
+      <div class="row"><h2>영점</h2><span class="sp"></span><span class="sub small" id="zeroAxis"></span></div>
+      <div class="sub small" style="margin-top:6px">0으로 삼을 자세로 두고 누르면 3초 평균으로 기준을 잡아요. 손에 들고 있어도 됩니다.</div>
+      <div class="bar" id="zeroBar"><i></i></div>
+      <div class="msg" id="zeroMsg"></div>
+      <div class="btns"><button class="btn" id="zeroBtn">지금 자세를 0으로</button><button class="btn ghost" id="zeroClr" style="flex:none">지우기</button></div>
+    </section>
+
+    <section class="card wifi">
+      <div class="row"><h2>파일 받기 (Wi-Fi)</h2><span class="sp"></span><label class="switch"><input type="checkbox" id="wifiSw"><span></span></label></div>
+      <div class="sub small" id="wifiInfo" style="margin-top:8px"></div>
+    </section>
+
+    <details class="card" id="setCard">
+      <summary><h2>설정</h2></summary>
+      <div class="form">
+        <label><span>샘플링 속도</span><select id="sOdr"><option value="25">25 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option><option value="400">400 Hz</option><option value="800">800 Hz</option><option value="1600">1600 Hz</option></select></label>
+        <label><span>가속도 범위</span><select id="sAfsr"><option value="2">±2 g</option><option value="4">±4 g</option><option value="8">±8 g</option><option value="16">±16 g</option><option value="32">±32 g</option></select></label>
+        <label><span>자이로 범위</span><select id="sGfsr"><option value="125">±125 °/s</option><option value="250">±250 °/s</option><option value="500">±500 °/s</option><option value="1000">±1000 °/s</option><option value="2000">±2000 °/s</option><option value="4000">±4000 °/s</option></select></label>
+        <label><span>그래프 속도</span><select id="sLive"><option value="25">25 Hz</option><option value="50">50 Hz</option><option value="100">100 Hz</option><option value="200">200 Hz</option></select></label>
+        <label><span>녹화 시작</span><select id="sRecBoot"><option value="0">폰 없이 1분 지나면 자동</option><option value="1">전원 켜면 바로</option><option value="2">버튼·폰으로만</option></select></label>
+        <label><span>Wi-Fi</span><select id="sWifiBoot"><option value="0">필요할 때만 켬</option><option value="1">항상 켬</option></select></label>
+        <label><span>상태 LED</span><select id="sLed"><option value="0">끔</option><option value="1">낮음</option><option value="2">중간</option><option value="3">높음</option></select></label>
+        <button class="btn primary" id="sSave">저장</button>
+        <div class="sub small">샘플링 속도·범위를 바꾸면 녹화 중인 파일을 닫고 새 파일로 이어서 기록해요. 그래프 속도는 기록에 영향이 없어요.</div>
+      </div>
+    </details>
+  </main>
+
+  <footer>
+    <div id="foot"></div>
+    <div id="evt"></div>
+    <div><button id="discBtn" class="hide">연결 끊기</button><button id="otherBtn" class="hide">다른 장치</button></div>
+  </footer>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+/* ── BLE 프로토콜 (펌웨어 imu_ble_logger.ino 의 BLE_* 와 같아야 함, docs/BLE_PROTOCOL.md) ── */
+const SVC = "8a6b1000-4c1e-4f7a-9d5e-3b2f6c7d8e01";
+const C_STATUS = "8a6b1001-4c1e-4f7a-9d5e-3b2f6c7d8e01";
+const C_LIVE   = "8a6b1002-4c1e-4f7a-9d5e-3b2f6c7d8e01";
+const C_CTRL   = "8a6b1003-4c1e-4f7a-9d5e-3b2f6c7d8e01";
+const C_INFO   = "8a6b1004-4c1e-4f7a-9d5e-3b2f6c7d8e01";
+const STATUS_LEN = 48;
+
+const $ = id => document.getElementById(id);
+const enc = new TextEncoder(), dec = new TextDecoder();
+let dev = null, ch = {}, want = false, ready = false, retry = 0, retryTimer = 0;
+let st = null, stAt = 0, info = null, lastCmd = -1, lastEvt = -1;
+let recArmed = 0, recWait = 0, wifiWait = 0, formDirty = false;
+
+function toast(t, ms = 2600) { const e = $("toast"); e.textContent = t; e.classList.add("show"); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove("show"), ms); }
+const pad = n => String(n).padStart(2, "0");
+const hms = s => `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`;
+
+/* GATT 작업은 한 번에 하나씩 (동시에 하면 "GATT operation already in progress") */
+let q = Promise.resolve();
+function gatt(fn) { const p = q.then(fn, fn); q = p.catch(() => {}); return p; }
+function send(obj) {
+  if (!ch.ctrl) return Promise.reject(new Error("연결 안 됨"));
+  const data = enc.encode(JSON.stringify(obj));
+  return gatt(() => ch.ctrl.writeValueWithResponse ? ch.ctrl.writeValueWithResponse(data) : ch.ctrl.writeValue(data));
+}
+async function readInfo() {
+  try { const v = await gatt(() => ch.info.readValue()); info = JSON.parse(dec.decode(v)); renderInfo(); } catch (e) { console.warn("info", e); }
+}
+
+/* ── 상태 48 B (BleStatus, 리틀 엔디언) ── */
+function parseStatus(dv) {
+  const u8 = o => dv.getUint8(o), u16 = o => dv.getUint16(o, true), u32 = o => dv.getUint32(o, true);
+  const f1 = u8(1), f2 = u8(2);
+  return {
+    proto: u8(0), rec: !!(f1 & 1), imu: !!(f1 & 2), store: !!(f1 & 4), synced: !!(f1 & 8), wifi: !!(f1 & 16), usb: !!(f1 & 32), chg: !!(f1 & 64), bat: !!(f1 & 128),
+    zeroSet: !!(f2 & 1), zeroRun: !!(f2 & 2), csv: !!(f2 & 4), batLow: !!(f2 & 8), autoRec: !!(f2 & 16), card: !!(f2 & 32), sd: !!(f2 & 64), batCut: !!(f2 & 128),
+    zeroSt: u8(3), zeroPct: u8(4), batPct: u8(5), batMv: u16(6), recSec: u32(8), records: u32(12), session: u16(16),
+    odr: u16(18), gfsr: u16(20), afsr: u8(22), ledBri: u8(23), hz: u16(24) / 10, temp: dv.getInt16(26, true) / 10,
+    freeMB: u32(28), totalMB: u32(32), gaps: u16(36), autoRecIn: u16(38), liveHz: u16(40) / 10,
+    wifiSta: u8(42), cmdSeq: u8(43), evtSeq: u8(44), recBoot: u8(45), wifiBoot: u8(46), conns: u8(47)
+  };
+}
+function onStatus(dv) {
+  if (dv.byteLength < STATUS_LEN) {                       // MTU 가 작아 알림이 잘렸으면 전체를 읽음
+    if (ready) gatt(() => ch.status.readValue()).then(v => { if (v.byteLength >= STATUS_LEN) onStatus(v); }).catch(() => {});
+    return;
+  }
+  st = parseStatus(dv); stAt = Date.now();
+  if (ready && (st.cmdSeq !== lastCmd || st.evtSeq !== lastEvt)) { lastCmd = st.cmdSeq; lastEvt = st.evtSeq; readInfo(); }
+  if (recWait && Date.now() > recWait) recWait = 0;
+  if (wifiWait && Date.now() > wifiWait) wifiWait = 0;
+  render();
+}
+
+/* ── 실시간 (알림 = [1][n][seq u16][t_ms u32] + n × 6 × int16) ── */
+const CAP = 1600;                                           // 200 Hz × 8 s
+const buf = [new Int16Array(CAP), new Int16Array(CAP), new Int16Array(CAP), new Int16Array(CAP), new Int16Array(CAP), new Int16Array(CAP)];
+let head = 0, count = 0, chartDirty = false, mode = "a", range = { a: 1.5, g: 50 };
+function onLive(dv) {
+  if (dv.byteLength < 8 || dv.getUint8(0) !== 1) return;
+  const n = dv.getUint8(1);
+  for (let i = 0; i < n; i++) {
+    const o = 8 + i * 12; if (o + 12 > dv.byteLength) break;
+    for (let k = 0; k < 6; k++) buf[k][head] = dv.getInt16(o + k * 2, true);
+    head = (head + 1) % CAP; if (count < CAP) count++;
+  }
+  chartDirty = true;
+}
+
+/* ── 그리기 ── */
+const cv = $("chart"), cx = cv.getContext("2d");
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function niceCeil(v) { const p = Math.pow(10, Math.floor(Math.log10(v))); const m = v / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p; }
+function draw() {
+  requestAnimationFrame(draw);
+  if (!chartDirty || document.hidden || !st) return;
+  chartDirty = false;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, W, H);
+  const g = mode === "g", base = g ? 3 : 0, scale = (g ? st.gfsr : st.afsr) / 32768;
+  const hz = st.liveHz || 50, n = Math.min(count, Math.round(hz * 5));   // 최근 5 초
+  let mx = 0;
+  for (let i = 0; i < n; i++) { const j = (head - n + i + CAP) % CAP; for (let k = 0; k < 3; k++) mx = Math.max(mx, Math.abs(buf[base + k][j] * scale)); }
+  const target = niceCeil(Math.max(mx * 1.1, g ? 10 : 0.25));
+  range[mode] = target >= range[mode] ? target : Math.max(target, range[mode] * 0.985);   // 커질 땐 바로, 작아질 땐 천천히
+  const R = range[mode], L = 40, top = 6, h = H - 12, w = W - L - 4, y = v => top + h / 2 - (v / R) * (h / 2);
+  cx.font = "11px -apple-system,system-ui,sans-serif"; cx.textAlign = "right"; cx.textBaseline = "middle";
+  cx.strokeStyle = css("--grid"); cx.fillStyle = css("--sub"); cx.lineWidth = 1;
+  for (const v of [R, R / 2, 0, -R / 2, -R]) {
+    cx.beginPath(); cx.moveTo(L, Math.round(y(v)) + .5); cx.lineTo(W, Math.round(y(v)) + .5); cx.stroke();
+    cx.fillText((v > 0 ? "+" : "") + (Math.abs(R) < 2 ? v.toFixed(2) : Math.abs(R) < 20 ? v.toFixed(1) : v.toFixed(0)), L - 6, y(v));
+  }
+  const cols = [css("--x"), css("--y"), css("--z")], span = Math.max(1, Math.round(hz * 5) - 1);
+  cx.lineWidth = 1.6; cx.lineJoin = "round";
+  for (let k = 0; k < 3; k++) {
+    cx.strokeStyle = cols[k]; cx.beginPath();
+    for (let i = 0; i < n; i++) {
+      const j = (head - n + i + CAP) % CAP, X = L + w - (n - 1 - i) / span * w, Y = y(buf[base + k][j] * scale);
+      i ? cx.lineTo(X, Y) : cx.moveTo(X, Y);
+    }
+    cx.stroke();
+  }
+  if (count) {
+    const j = (head - 1 + CAP) % CAP, d = g ? 1 : 3;
+    ["vx", "vy", "vz"].forEach((id, k) => $(id).textContent = (buf[base + k][j] * scale).toFixed(d));
+    if (!g) { const a = Math.hypot(buf[0][j], buf[1][j], buf[2][j]) * scale; $("unit").textContent = `g · |a| ${a.toFixed(3)} g`; }
+    else $("unit").textContent = "°/s";
+  }
+}
+requestAnimationFrame(draw);
+$("seg").onclick = e => { const b = e.target.closest("button"); if (!b) return; mode = b.dataset.m; for (const x of $("seg").children) x.classList.toggle("on", x === b); chartDirty = true; };
+
+/* ── 화면 갱신 ── */
+function setConn(s) {
+  const c = $("conn");
+  c.className = "pill" + (s === "on" ? " on" : s === "busy" ? " busy" : "");
+  c.textContent = s === "on" ? "연결됨" : s === "busy" ? "연결 중…" : want ? "다시 연결 중…" : "연결 안 됨";
+  $("connect").classList.toggle("hide", s === "on" || (want && !!st));
+  $("main").classList.toggle("hide", !(s === "on" || (want && st)));
+  $("main").style.opacity = s === "on" ? 1 : .55;
+  $("discBtn").classList.toggle("hide", !dev); $("otherBtn").classList.toggle("hide", !dev);
+}
+function render() {
+  if (!st) return;
+  const s = st, al = [];
+  if (!s.imu) al.push(["err", "센서 응답 없음 — 배선·납땜을 확인하세요"]);
+  if (!s.store) al.push(["err", s.sd ? "SD 카드 없음 — 기록되지 않습니다" : "저장 공간 오류"]);
+  if (s.batCut) al.push(["warn", "배터리 저전압으로 녹화를 멈췄어요"]);
+  else if (s.batLow && !s.usb) al.push(["warn", "배터리 10% 미만"]);
+  if (s.store && s.freeMB < 256) al.push(["warn", "SD 카드 공간이 얼마 남지 않았어요 (오래된 파일부터 지워짐)"]);
+  $("alerts").innerHTML = al.map(([c, t]) => `<div class="alert ${c}">${t}</div>`).join("");
+
+  const rc = $("recCard"); rc.classList.toggle("on", s.rec);
+  $("recState").textContent = s.rec ? (s.store ? "녹화 중" : "녹화 대기 (카드 없음)") : "대기";
+  const btn = $("recBtn");
+  if (!recArmed) btn.textContent = s.rec ? "녹화 정지" : "녹화 시작";
+  btn.disabled = !!recWait;
+  $("recSub").textContent = s.rec ? `${s.odr} Hz · ${s.records.toLocaleString()} 샘플 · ±${s.afsr} g · ±${s.gfsr} °/s` : `${s.odr} Hz · ±${s.afsr} g · ±${s.gfsr} °/s`;
+  tick();
+
+  const bat = $("cBat");
+  if (s.bat) { bat.textContent = `${s.chg ? "⚡" : ""}${s.batPct}% ${(s.batMv / 1000).toFixed(2)}V`; bat.className = "v mono" + (s.batPct < 10 && !s.usb ? " bad" : s.batPct < 25 && !s.usb ? " warn" : ""); }
+  else { bat.textContent = s.usb ? "USB 전원" : "측정 안 함"; bat.className = "v"; }
+  const sd = $("cSd");
+  sd.textContent = s.store ? `${(s.freeMB / 1024).toFixed(1)} GB 남음` : "없음"; sd.className = "v mono" + (s.store ? "" : " bad");
+  const im = $("cImu"); im.textContent = s.imu ? `${s.hz.toFixed(0)} Hz` : "응답 없음"; im.className = "v mono" + (s.imu ? "" : " bad");
+  $("cTemp").textContent = s.imu ? `${s.temp.toFixed(1)} °C` : "–";
+  const tm = $("cTime"); tm.textContent = s.synced ? "맞음" : "모름"; tm.className = "v" + (s.synced ? " good" : " warn");
+  const gp = $("cGap"); gp.textContent = s.rec ? String(s.gaps) : "–"; gp.className = "v mono" + (s.rec && s.gaps ? " warn" : "");
+  $("liveInfo").textContent = `그래프 ${s.liveHz.toFixed(0)} Hz · 최근 5초`;
+
+  const zb = $("zeroBar"), zm = $("zeroMsg");
+  zb.style.display = s.zeroRun ? "block" : "none"; zb.firstElementChild.style.width = s.zeroPct + "%";
+  $("zeroBtn").disabled = s.zeroRun || !s.imu; $("zeroClr").disabled = s.zeroRun || !s.zeroSet;
+  zm.className = "msg" + (s.zeroSt === 2 ? " ok" : s.zeroSt === 3 ? " err" : "");
+  if (s.zeroRun) zm.textContent = `측정 중… 자세를 유지하세요 (${s.zeroPct}%)`;
+  else if (info && info.zero) zm.textContent = s.zeroSt === 0 && !s.zeroSet ? "영점 없음 (센서 원본 값)" : info.zero;
+
+  const sw = $("wifiSw"); if (!wifiWait) sw.checked = s.wifi; sw.disabled = !!wifiWait;
+  const name = info ? info.name : "IMU-…", pw = info ? info.pw : "";
+  $("wifiInfo").innerHTML = s.wifi
+    ? `폰 Wi-Fi에서 <b>${name}</b> (비밀번호 <b>${pw}</b>)에 접속한 뒤 브라우저로 <b>192.168.4.1</b>을 열면 녹화 파일을 받을 수 있어요.<br>접속 ${s.wifiSta}대${s.wifiBoot ? "" : " · 10분 동안 접속이 없으면 자동으로 꺼져요"}`
+    : "꺼져 있어요. 켜면 폰 Wi-Fi로 장치에 접속해 녹화 파일(CSV)을 받을 수 있어요. 장치의 REC 버튼을 2초 누르고 있어도 켜져요. SD 카드를 PC에 꽂아 바로 읽어도 됩니다.";
+  if (!formDirty) fillForm();
+}
+function renderInfo() {
+  if (!info) return;
+  $("devName").textContent = info.name || "";
+  $("sess").textContent = st && st.rec && info.sess ? info.sess : "";
+  $("zeroAxis").textContent = st && st.zeroSet && info.zAx && info.zAx !== "-" ? `기준 ${info.zAx} · ${info.zAng}°` : "";
+  $("foot").textContent = `${info.name} · ${info.fw} · ${info.board}`;
+  $("evt").textContent = info.evt && info.evt !== "-" ? `최근: ${info.evt}` : "";
+  render();
+}
+function fillForm() {
+  if (!st) return;
+  const set = (id, v) => { const e = $(id); if (v !== undefined && v !== null) e.value = String(v); };
+  set("sOdr", st.odr); set("sAfsr", st.afsr); set("sGfsr", st.gfsr); set("sRecBoot", st.recBoot); set("sWifiBoot", st.wifiBoot); set("sLed", st.ledBri);
+  if (info) set("sLive", info.liveHz);
+}
+function tick() {                                              // 녹화 시간은 1 초 상태 사이를 화면에서 이어서 셈
+  if (!st) return;
+  const s = st.rec ? st.recSec + Math.max(0, Math.floor((Date.now() - stAt) / 1000)) : 0;
+  $("timer").textContent = hms(Math.min(s, st.recSec + 3));
+}
+setInterval(tick, 250);
+
+/* ── 버튼 ── */
+$("recBtn").onclick = async () => {
+  if (!st || recWait) return;
+  const btn = $("recBtn");
+  if (st.rec && !recArmed) {                                   // 정지는 실수 방지로 두 번
+    recArmed = setTimeout(() => { recArmed = 0; btn.classList.remove("armed"); render(); }, 3000);
+    btn.classList.add("armed"); btn.textContent = "한 번 더 누르면 정지"; return;
+  }
+  clearTimeout(recArmed); recArmed = 0; btn.classList.remove("armed");
+  const on = !st.rec; recWait = Date.now() + 4000; render();
+  try { await send({ cmd: "rec", on }); if (on && !st.store) toast("SD 카드가 없어요. 카드를 넣으면 기록이 시작됩니다"); }
+  catch (e) { recWait = 0; toast("명령을 보내지 못했어요"); render(); }
+};
+$("zeroBtn").onclick = () => send({ cmd: "zero" }).catch(() => toast("명령을 보내지 못했어요"));
+$("zeroClr").onclick = () => { if (confirm("영점을 지우고 센서 원본 값으로 돌아갈까요?")) send({ cmd: "zero", clear: true }).catch(() => toast("명령을 보내지 못했어요")); };
+$("wifiSw").onchange = e => {
+  wifiWait = Date.now() + 5000; render();
+  send({ cmd: "wifi", on: e.target.checked }).catch(() => { wifiWait = 0; toast("명령을 보내지 못했어요"); render(); });
+};
+$("setCard").addEventListener("change", () => formDirty = true);
+$("setCard").addEventListener("toggle", () => { if ($("setCard").open) { formDirty = false; fillForm(); } });
+$("sSave").onclick = async () => {
+  const v = id => +$(id).value;
+  const sensorChange = st && (v("sOdr") !== st.odr || v("sAfsr") !== st.afsr || v("sGfsr") !== st.gfsr);
+  if (sensorChange && st.rec && !confirm("녹화 중인 파일을 닫고 새 설정으로 새 파일을 시작할까요?")) return;
+  try {
+    await send({ cmd: "cfg", odr: v("sOdr"), afsr: v("sAfsr"), gfsr: v("sGfsr"), liveHz: v("sLive"), recBoot: v("sRecBoot"), wifiBoot: v("sWifiBoot"), ledBri: v("sLed") });
+    formDirty = false; toast("저장했어요");
+  } catch (e) { toast("저장하지 못했어요"); }
+};
+
+/* ── 연결 ── */
+function onDisconnected() {
+  ready = false; ch = {};
+  setConn("off");
+  if (want) { clearTimeout(retryTimer); retryTimer = setTimeout(reconnect, Math.min(10000, 1000 * Math.pow(2, retry++))); }
+}
+function useDevice(d) {
+  if (dev && dev !== d) { dev.removeEventListener("gattserverdisconnected", onDisconnected); try { dev.gatt.disconnect(); } catch (e) {} }
+  dev = d; dev.addEventListener("gattserverdisconnected", onDisconnected);
+  $("devName").textContent = d.name || "";
+}
+async function connect() {
+  want = true; ready = false; setConn("busy");
+  const server = await dev.gatt.connect();
+  const svc = await server.getPrimaryService(SVC);
+  ch.status = await svc.getCharacteristic(C_STATUS);
+  ch.live = await svc.getCharacteristic(C_LIVE);
+  ch.ctrl = await svc.getCharacteristic(C_CTRL);
+  ch.info = await svc.getCharacteristic(C_INFO);
+  ch.status.oncharacteristicvaluechanged = e => onStatus(e.target.value);
+  ch.live.oncharacteristicvaluechanged = e => onLive(e.target.value);
+  await ch.status.startNotifications();
+  await ch.live.startNotifications();
+  await ch.ctrl.writeValue(enc.encode(JSON.stringify({ cmd: "time", epoch_ms: Date.now(), tz: -new Date().getTimezoneOffset() })));   // 폰 시각 → 파일 이름·epoch
+  const v = await ch.status.readValue(); if (v.byteLength >= STATUS_LEN) { st = parseStatus(v); stAt = Date.now(); }
+  ready = true; retry = 0; count = 0; head = 0;
+  setConn("on");
+  lastCmd = st ? st.cmdSeq : -1; lastEvt = st ? st.evtSeq : -1;
+  await readInfo();
+  render(); keepAwake();
+}
+async function reconnect() {
+  if (!want || !dev || ready) return;
+  try { await connect(); toast("다시 연결됐어요"); }
+  catch (e) { console.warn("reconnect", e); onDisconnected(); }
+}
+$("connectBtn").onclick = async () => {
+  try {
+    const d = await navigator.bluetooth.requestDevice({ filters: [{ services: [SVC] }, { namePrefix: "IMU-" }], optionalServices: [SVC] });
+    useDevice(d); await connect();
+  } catch (e) {
+    if (e && e.name === "NotFoundError") return;              // 목록에서 취소
+    console.warn(e); want = false; setConn("off"); toast("연결하지 못했어요: " + (e.message || e));
+  }
+};
+$("discBtn").onclick = () => { want = false; clearTimeout(retryTimer); if (dev && dev.gatt.connected) dev.gatt.disconnect(); st = null; setConn("off"); };
+$("otherBtn").onclick = () => { $("discBtn").onclick(); $("connectBtn").onclick(); };
+
+/* 화면 켜두기 (안드로이드는 화면이 꺼지면 블루투스가 끊길 수 있음) */
+let wake = null;
+async function keepAwake() { try { if (navigator.wakeLock && !wake && document.visibilityState === "visible" && ready) { wake = await navigator.wakeLock.request("screen"); wake.addEventListener("release", () => wake = null); } } catch (e) {} }
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { keepAwake(); chartDirty = true; if (want && !ready) reconnect(); } });
+
+/* 브라우저 확인 */
+(function () {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  let html = "";
+  if (!window.isSecureContext) html = `<div class="notice"><b>https 주소로 열어야 해요</b>블루투스는 https:// 로 시작하는 주소에서만 동작합니다.</div>`;
+  else if (!navigator.bluetooth) html = ios
+    ? `<div class="notice"><b>아이폰은 Bluefy 앱으로 열어 주세요</b>Safari·크롬(아이폰)은 웹 블루투스를 지원하지 않아요.<ol><li>App Store에서 <b style="display:inline">Bluefy – Web BLE Browser</b> 설치 (무료)</li><li>Bluefy에서 이 주소 열기</li><li>블루투스 권한 허용</li></ol></div>`
+    : `<div class="notice"><b>Chrome으로 열어 주세요</b>안드로이드는 Chrome에서 블루투스를 쓸 수 있어요. 휴대폰의 블루투스와 위치(근처 기기) 권한도 켜 주세요.</div>`;
+  $("support").innerHTML = html;
+  $("connectBtn").disabled = !!html;
+})();
+/* 전에 허락한 장치가 있으면 (Chrome) 바로 다시 연결 */
+(async () => {
+  try {
+    if (!navigator.bluetooth || !navigator.bluetooth.getDevices) return;
+    const list = (await navigator.bluetooth.getDevices()).filter(d => (d.name || "").startsWith("IMU-"));
+    if (list.length === 1) { useDevice(list[0]); want = true; setConn("busy"); reconnect(); }
+  } catch (e) {}
+})();
+setConn("off");
+</script>
+</body>
+</html>
