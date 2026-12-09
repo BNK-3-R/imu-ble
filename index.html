@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f4f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)">
-<title>IMU 로거</title>
+<title>IMU LOGGER v1.0</title>
 <!-- IMU BLE Logger v6.0 폰 화면 (Web Bluetooth). https 주소에 올려서 안드로이드 Chrome / 아이폰 Bluefy 로 엽니다. 외부 파일 없음. -->
 <style>
 :root{--bg:#f4f5f7;--card:#fff;--ink:#16181d;--sub:#646b78;--line:#e3e6eb;--chip:#f1f3f6;--accent:#2563eb;--rec:#e5484d;--ok:#16a34a;--warn:#c2410c;--x:#e5484d;--y:#16a34a;--z:#3b6fe0;--grid:#eceef2}
@@ -101,18 +101,18 @@ footer button{color:var(--accent);font-size:12px;padding:4px 6px}
 <body>
 <div class="wrap">
   <header>
-    <h1>IMU 로거</h1>
+    <h1>IMU LOGGER v1.0</h1>
     <span class="name" id="devName"></span>
     <span class="pill" id="conn">연결 안 됨</span>
   </header>
 
   <section class="card" id="connect">
     <h2>장치에 연결</h2>
-    <div class="sub small">블루투스로 IMU 로거를 찾습니다. 장치 이름은 <b>IMU-</b>로 시작해요.</div>
+    <div class="sub small">블루투스로 IMU logger를 찾습니다. 장치 이름은 <b>IMU-</b>로 시작해요.</div>
     <button class="btn primary" id="connectBtn">장치 찾기</button>
     <div id="support"></div>
     <div class="sub small" id="connLog" style="margin-top:12px;min-height:1.2em;white-space:pre-line"></div>
-    <div class="sub small" style="margin-top:8px;opacity:.55">화면 v6.0.5</div>
+    <div class="sub small" style="margin-top:8px;opacity:.55">화면 v1.0</div>
   </section>
 
   <main id="main" class="hide">
