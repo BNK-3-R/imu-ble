@@ -350,7 +350,7 @@ function render() {
   const name = info ? info.name : "IMU-…", pw = info ? info.pw : "";
   $("wifiInfo").innerHTML = s.wifi
     ? `폰 Wi-Fi에서 <b>${name}</b> (비밀번호 <b>${pw}</b>)에 접속한 뒤 브라우저로 <b>192.168.4.1</b>을 열면 녹화 파일을 받을 수 있어요.<br>접속 ${s.wifiSta}대${s.wifiBoot ? "" : " · 10분 동안 접속이 없으면 자동으로 꺼져요"}`
-    : "꺼져 있어요. 켜면 폰 Wi-Fi로 장치에 접속해 녹화 파일(CSV)을 받을 수 있어요. 장치의 REC 버튼을 2초 누르고 있어도 켜져요. SD 카드를 PC에 꽂아 바로 읽어도 됩니다.";
+    : "꺼져 있어요. 켜면 폰 Wi-Fi로 장치에 접속해 녹화 파일(CSV)을 받을 수 있어요. SD 카드를 PC에 꽂아 바로 읽어도 됩니다.";
   if (!formDirty) fillForm();
 }
 function renderInfo() {
