@@ -53,7 +53,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
 .rec.on .recBtn{background:var(--chip);color:var(--rec)}
 .rec.on .recBtn.armed{background:var(--rec);color:#fff}
 /* chips */
-.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:12px}
+.grid .chip{grid-column:span 2}.grid .chip:nth-child(-n+2){grid-column:span 3}
 .chip{background:var(--card);border-radius:12px;padding:10px 12px;box-shadow:0 0 0 1px var(--line);min-width:0}
 .chip .k{font-size:12px;color:var(--sub)}
 .chip .v{font-weight:650;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -111,7 +112,7 @@ footer button{color:var(--accent);font-size:12px;padding:4px 6px}
     <button class="btn primary" id="connectBtn">장치 찾기</button>
     <div id="support"></div>
     <div class="sub small" id="connLog" style="margin-top:12px;min-height:1.2em;white-space:pre-line"></div>
-    <div class="sub small" style="margin-top:8px;opacity:.55">화면 v6.0.4</div>
+    <div class="sub small" style="margin-top:8px;opacity:.55">화면 v6.0.5</div>
   </section>
 
   <main id="main" class="hide">
@@ -125,7 +126,6 @@ footer button{color:var(--accent);font-size:12px;padding:4px 6px}
     </section>
 
     <section class="grid">
-      <div class="chip"><div class="k">배터리</div><div class="v mono" id="cBat">–</div></div>
       <div class="chip"><div class="k">SD 카드</div><div class="v mono" id="cSd">–</div></div>
       <div class="chip"><div class="k">센서</div><div class="v mono" id="cImu">–</div></div>
       <div class="chip"><div class="k">온도</div><div class="v mono" id="cTemp">–</div></div>
@@ -320,8 +320,6 @@ function render() {
   if (fwOld()) al.push(["warn", `장치 펌웨어 ${info.fw} — v6.0.4 이상으로 올려 주세요 (연결이 끊기거나 멈출 수 있어요)`]);
   if (!s.imu) al.push(["err", "센서 응답 없음 — 배선·납땜을 확인하세요"]);
   if (!s.store) al.push(["err", s.sd ? "SD 카드 없음 — 기록되지 않습니다" : "저장 공간 오류"]);
-  if (s.batCut) al.push(["warn", "배터리 저전압으로 녹화를 멈췄어요"]);
-  else if (s.batLow && !s.usb) al.push(["warn", "배터리 10% 미만"]);
   if (s.store && s.freeMB < 256) al.push(["warn", "SD 카드 공간이 얼마 남지 않았어요 (오래된 파일부터 지워짐)"]);
   $("alerts").innerHTML = al.map(([c, t]) => `<div class="alert ${c}">${t}</div>`).join("");
 
@@ -333,9 +331,6 @@ function render() {
   $("recSub").textContent = s.rec ? `${s.odr} Hz · ${s.records.toLocaleString()} 샘플 · ±${s.afsr} g · ±${s.gfsr} °/s` : `${s.odr} Hz · ±${s.afsr} g · ±${s.gfsr} °/s`;
   tick();
 
-  const bat = $("cBat");
-  if (s.bat) { bat.textContent = `${s.chg ? "⚡" : ""}${s.batPct}% ${(s.batMv / 1000).toFixed(2)}V`; bat.className = "v mono" + (s.batPct < 10 && !s.usb ? " bad" : s.batPct < 25 && !s.usb ? " warn" : ""); }
-  else { bat.textContent = s.usb ? "USB 전원" : "측정 안 함"; bat.className = "v"; }
   const sd = $("cSd");
   sd.textContent = s.store ? `${(s.freeMB / 1024).toFixed(1)} GB 남음` : "없음"; sd.className = "v mono" + (s.store ? "" : " bad");
   const im = $("cImu"); im.textContent = s.imu ? `${s.hz.toFixed(0)} Hz` : "응답 없음"; im.className = "v mono" + (s.imu ? "" : " bad");
